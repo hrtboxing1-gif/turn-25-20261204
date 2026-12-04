@@ -13,29 +13,37 @@ ENTRY = "Use $25 to buy 50 cold-water bottles at $0.50 each, sell them for $2 ea
 MAX_CHARS = 240
 
 
-def load_entry() -> str:
-    """Return the entry line, preferring entry.txt next to this file.
+def fetch_entry_line() -> str:
+    """Work out which copy of the entry line to use, then sanity-check it.
 
-    entry.txt is the single source of truth; the ENTRY constant is only
-    a fallback when the file cannot be read (e.g. packaged runs).
+    A file living next to this script takes priority whenever it can
+    actually be opened; the ENTRY value baked into the code is only a
+    spare for runs where that file did not come along. Whichever copy
+    wins, it still has to hold real text and stay inside the scorer's
+    length cap.
     """
-    entry_file = Path(__file__).resolve().parent / "entry.txt"
-    try:
-        text = entry_file.read_text(encoding="utf-8").strip()
-    except OSError:
-        text = ENTRY.strip()
-    if not text:
-        raise SystemExit("entry is empty")
-    if len(text) > MAX_CHARS:
-        raise SystemExit(f"entry is {len(text)} chars, over the {MAX_CHARS} limit")
-    return text
+    candidate = Path(__file__).resolve().parent.joinpath("entry.txt")
+    if candidate.is_file():
+        try:
+            picked = candidate.read_text(encoding="utf-8").strip()
+        except OSError:
+            picked = ENTRY.strip()
+    else:
+        picked = ENTRY.strip()
+    if len(picked) == 0:
+        raise SystemExit("no entry text found")
+    if len(picked) > MAX_CHARS:
+        raise SystemExit(
+            f"entry runs to {len(picked)} chars, past the {MAX_CHARS} cap"
+        )
+    return picked
 
 
 def main() -> int:
     out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "entry.txt"
-    text = load_entry()
+    text = fetch_entry_line()
     out_path.write_text(text, encoding="utf-8")
     print(f"Wrote {out_path} ({len(text)} chars)")
     return 0
