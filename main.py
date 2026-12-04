@@ -13,15 +13,29 @@ ENTRY = "Use $25 to buy 50 cold-water bottles at $0.50 each, sell them for $2 ea
 MAX_CHARS = 240
 
 
-def main() -> int:
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / "entry.txt"
-    text = ENTRY.strip()
+def load_entry() -> str:
+    """Return the entry line, preferring entry.txt next to this file.
+
+    entry.txt is the single source of truth; the ENTRY constant is only
+    a fallback when the file cannot be read (e.g. packaged runs).
+    """
+    entry_file = Path(__file__).resolve().parent / "entry.txt"
+    try:
+        text = entry_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        text = ENTRY.strip()
     if not text:
         raise SystemExit("entry is empty")
     if len(text) > MAX_CHARS:
         raise SystemExit(f"entry is {len(text)} chars, over the {MAX_CHARS} limit")
+    return text
+
+
+def main() -> int:
+    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "entry.txt"
+    text = load_entry()
     out_path.write_text(text, encoding="utf-8")
     print(f"Wrote {out_path} ({len(text)} chars)")
     return 0
